@@ -1,4 +1,5 @@
 const http = require("node:http");
+const { createHash } = require("node:crypto");
 const { readFile } = require("node:fs/promises");
 const path = require("node:path");
 
@@ -11,36 +12,64 @@ const routes = new Map([
 
 function escapeHtml(value) {
   const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-  return value.replace(/[&<>"']/g, (character) => entities[character]);
+  return String(value).replace(/[&<>"']/g, (character) => entities[character]);
+}
+
+function send(req, res, status, type, body, extraHeaders = {}) {
+  res.writeHead(status, {
+    "Content-Type": type + "; charset=utf-8",
+    "Content-Length": Buffer.byteLength(body),
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "no-store",
+    ...extraHeaders,
+  });
+  res.end(req.method === "HEAD" ? undefined : body);
 }
 
 function createServer() {
   return http.createServer(async (req, res) => {
     if (req.method !== "GET" && req.method !== "HEAD") {
-      res.writeHead(405, { Allow: "GET, HEAD" });
-      res.end("Method not allowed");
+      send(req, res, 405, "text/plain", "Method not allowed", { Allow: "GET, HEAD" });
       return;
     }
-    const route = routes.get(req.url.split("?")[0]);
+    const pathname = req.url.split("?")[0];
+    const details = {
+      url: req.url,
+      method: req.method,
+      port: req.socket.localPort,
+      httpVersion: req.httpVersion,
+    };
+    if (pathname === "/api/request") {
+      send(req, res, 200, "application/json", JSON.stringify(details));
+      return;
+    }
+    const route = routes.get(pathname);
     if (!route) {
-      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("Page not found");
+      send(req, res, 404, "text/plain", "Page not found");
       return;
     }
 
     const [filename, mime] = route;
     try {
-      let body = await readFile(path.join(__dirname, filename), "utf8");
+      const source = await readFile(path.join(__dirname, filename), "utf8");
       if (filename === "index.html") {
-        const fields = { REQUEST_URL: req.url, REQUEST_METHOD: req.method };
-        body = body.replace(/\{\{(REQUEST_URL|REQUEST_METHOD)\}\}/g,
-          (_, field) => escapeHtml(fields[field]));
+        const body = source.replace(/\{\{(url|method|port|httpVersion)\}\}/g,
+          (_, field) => escapeHtml(details[field]));
+        send(req, res, 200, mime, body);
+        return;
       }
-      res.writeHead(200, { "Content-Type": mime + "; charset=utf-8", "X-Content-Type-Options": "nosniff" });
-      res.end(req.method === "HEAD" ? undefined : body);
+
+      const tag = '"' + createHash("sha256").update(source).digest("hex") + '"';
+      const cacheHeaders = { ETag: tag, "Cache-Control": "no-cache" };
+      const validators = (req.headers["if-none-match"] || "").split(",").map(value => value.trim());
+      if (validators.some(value => value === "*" || value === tag || value === "W/" + tag)) {
+        res.writeHead(304, cacheHeaders);
+        res.end();
+        return;
+      }
+      send(req, res, 200, mime, source, cacheHeaders);
     } catch {
-      res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("Unable to load the studio page.");
+      send(req, res, 500, "text/plain", "Unable to load the studio page.");
     }
   });
 }

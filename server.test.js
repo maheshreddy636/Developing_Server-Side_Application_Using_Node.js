@@ -38,3 +38,35 @@ test("unknown pages and unsupported methods have distinct responses", async () =
   assert.equal(response.status, 405);
   assert.equal(response.headers.get("allow"), "GET, HEAD");
 });
+
+test("HTML and JSON report the actual bound port and incoming HTTP version", async () => {
+  const port = server.address().port;
+  const page = await fetch(base);
+  assert.match(await page.text(), new RegExp("<strong>" + port + "</strong>"));
+  assert.equal(page.headers.get("cache-control"), "no-store");
+  const response = await fetch(base + "/api/request?room=living&view=wide");
+  assert.match(response.headers.get("content-type"), /^application\/json/);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await response.json(), {
+    url: "/api/request?room=living&view=wide", method: "GET", port, httpVersion: "1.1",
+  });
+});
+
+test("asset validators handle exact, weak, wildcard and stale tags", async () => {
+  const initial = await fetch(base + "/style.css");
+  const tag = initial.headers.get("etag");
+  const css = await initial.text();
+  assert.ok(tag);
+  for (const [method, value] of [["GET", tag], ["HEAD", '"old", W/' + tag], ["GET", "*"]]) {
+    const response = await fetch(base + "/style.css", { method, headers: { "If-None-Match": value } });
+    assert.equal(response.status, 304);
+    assert.equal(response.headers.get("etag"), tag);
+    assert.equal(await response.text(), "");
+  }
+  const stale = await fetch(base + "/style.css", { headers: { "If-None-Match": '"old"' } });
+  assert.equal(stale.status, 200);
+  assert.equal(await stale.text(), css);
+  const head = await fetch(base + "/style.css", { method: "HEAD" });
+  assert.equal(Number(head.headers.get("content-length")), Buffer.byteLength(css));
+  assert.equal(await head.text(), "");
+});

@@ -39,14 +39,14 @@
   <div class="studio-copy"><span class="eyebrow">OUR PHILOSOPHY</span><h2>Designed around<br><em>your everyday.</em></h2><p>From the first sketch to the finishing touch, we bring clarity, craft, and character to every project. The best design feels effortless — because every detail has been considered.</p><a class="text-link" href="#request">See server request details ↗</a></div>
 </section>
 <section class="request section" id="request">
-  <div class="request-heading"><span class="eyebrow">LIVE SERVER RESPONSE</span><h2>Your browser,<br><em>our server.</em></h2><p>These values are rendered by the Node.js HTTP server from the request received by your browser.</p></div>
+  <div class="request-heading"><span class="eyebrow">LIVE SERVER RESPONSE</span><h2>Your browser,<br><em>our server.</em></h2><p>These values are rendered by the Node.js HTTP server from the request it received from your browser.</p></div>
   <div class="request-card">
     <div class="request-top"><span>HTTP REQUEST DETAILS</span><span class="live"><i></i> LIVE RESPONSE</span></div>
-    <div class="request-row"><span>Request URL</span><strong>{{REQUEST_URL}}</strong></div>
-    <div class="request-row"><span>Request Method</span><strong>{{REQUEST_METHOD}}</strong></div>
-    <div class="request-row"><span>Server Port</span><strong>3000</strong></div>
-    <div class="request-row"><span>Runtime</span><strong>Node.js · HTTP module</strong></div>
-    <p class="request-note">The server receives the request, inserts its URL and method into this page, and sends an HTTP response.</p>
+    <div class="request-row"><span>Request URL</span><strong>{{url}}</strong></div>
+    <div class="request-row"><span>Request Method</span><strong>{{method}}</strong></div>
+    <div class="request-row"><span>Server Port</span><strong>{{port}}</strong></div>
+    <div class="request-row"><span>HTTP version</span><strong>{{httpVersion}}</strong></div>
+    <p class="request-note">Inspect the same fields in the <a class="text-link" href="/api/request">JSON request inspector</a>. Opening it sends a new request.</p>
   </div>
 </section>
 </main>
