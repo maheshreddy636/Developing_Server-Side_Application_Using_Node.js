@@ -1,61 +1,56 @@
-const http = require("http");
-const fs = require("fs");
-const path = require("path");
+const http = require("node:http");
+const { readFile } = require("node:fs/promises");
+const path = require("node:path");
 
-const PORT = 3000;
-const publicFolder = __dirname;
+const routes = new Map([
+  ["/", ["index.html", "text/html"]],
+  ["/index.html", ["index.html", "text/html"]],
+  ["/style.css", ["style.css", "text/css"]],
+  ["/script.js", ["script.js", "application/javascript"]],
+]);
 
-const mimeTypes = {
-  ".html": "text/html",
-  ".css": "text/css",
-  ".js": "application/javascript",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".jpg": "image/jpeg"
-};
+function escapeHtml(value) {
+  const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  return value.replace(/[&<>"']/g, (character) => entities[character]);
+}
 
-const server = http.createServer(function (req, res) {
-  let requestPath = req.url.split("?")[0];
-
-  if (requestPath === "/") {
-    const filePath = path.join(publicFolder, "index.html");
-
-    fs.readFile(filePath, "utf8", function (error, html) {
-      if (error) {
-        res.writeHead(500, { "Content-Type": "text/plain" });
-        res.end("Unable to load the studio webpage.");
-        return;
-      }
-
-      html = html.replace("{{REQUEST_URL}}", req.url);
-      html = html.replace("{{REQUEST_METHOD}}", req.method);
-
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      res.end(html);
-    });
-    return;
-  }
-
-  const filePath = path.join(publicFolder, requestPath);
-  if (!filePath.startsWith(publicFolder)) {
-    res.writeHead(403, { "Content-Type": "text/plain" });
-    res.end("Forbidden");
-    return;
-  }
-
-  fs.readFile(filePath, function (error, data) {
-    if (error) {
-      res.writeHead(404, { "Content-Type": "text/plain" });
-      res.end("404 - File not found");
+function createServer() {
+  return http.createServer(async (req, res) => {
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      res.writeHead(405, { Allow: "GET, HEAD" });
+      res.end("Method not allowed");
+      return;
+    }
+    const route = routes.get(req.url.split("?")[0]);
+    if (!route) {
+      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("Page not found");
       return;
     }
 
-    const type = mimeTypes[path.extname(filePath)] || "application/octet-stream";
-    res.writeHead(200, { "Content-Type": type });
-    res.end(data);
+    const [filename, mime] = route;
+    try {
+      let body = await readFile(path.join(__dirname, filename), "utf8");
+      if (filename === "index.html") {
+        const fields = { REQUEST_URL: req.url, REQUEST_METHOD: req.method };
+        body = body.replace(/\{\{(REQUEST_URL|REQUEST_METHOD)\}\}/g,
+          (_, field) => escapeHtml(fields[field]));
+      }
+      res.writeHead(200, { "Content-Type": mime + "; charset=utf-8", "X-Content-Type-Options": "nosniff" });
+      res.end(req.method === "HEAD" ? undefined : body);
+    } catch {
+      res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("Unable to load the studio page.");
+    }
   });
-});
+}
 
-server.listen(PORT, function () {
-  console.log("Elegent Interior Studio server running at http://localhost:" + PORT);
-});
+if (require.main === module) {
+  const port = Number(process.env.PORT || 3000);
+  const server = createServer();
+  server.listen(port, "127.0.0.1", () => {
+    console.log("Studio running at http://127.0.0.1:" + server.address().port);
+  });
+}
+
+module.exports = { createServer };
