@@ -2,6 +2,8 @@
 
 A Node.js server renders an interior studio page and displays the URL and method of the request that produced it. The project uses Node’s HTTP and file-system modules directly.
 
+[Explore five captured HTTP exchanges](https://maheshreddy636.github.io/Developing_Server-Side_Application_Using_Node.js/). Follow a conditional GET, inspect a 404, or replay a command against your own server.
+
 ## Run and inspect
 
 With Node.js 18 or newer, run these commands from the repository root.
@@ -35,3 +37,5 @@ curl -I http://127.0.0.1:3000/style.css
 Copy the quoted ETag from the second response and send it as the value of an `If-None-Match` header for the same asset. An unchanged asset returns 304 with no body. Editing its bytes produces a new ETag. The HTML and JSON contain per-request data and use `Cache-Control: no-store`.
 
 The server, HTML, and scripts run locally. The photographs and web fonts require internet access. [Original lab notes](README.txt)
+
+Rebuild the static walkthrough with `node build-preview.js` after changing request handling. The test suite compares the published examples with fresh loopback responses.

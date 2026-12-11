@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HTTP exchanges · Interior studio server</title><link rel="stylesheet" href="./preview.css"></head>
+<body><a class="skip" href="#inspect">Skip to exchanges</a>
+<header><span>Interior studio / Node.js lab</span><a href="https://github.com/maheshreddy636/Developing_Server-Side_Application_Using_Node.js">Source code ↗</a></header>
+<main><div class="intro"><h1>Inside an HTTP exchange.</h1>
+<p>Follow five requests through a Node.js server. Each response was captured from the running application. Start it with <code>node server.js</code> to replay the commands.</p></div>
+<div class="layout"><nav aria-label="HTTP exchanges"><a href="#inspect"><span>Inspect a request</span><span class="code">200</span></a>
+<a href="#headers"><span>Read asset headers</span><span class="code">200</span></a>
+<a href="#cached"><span>Revalidate an asset</span><span class="code">304</span></a>
+<a href="#missing"><span>Request a missing page</span><span class="code">404</span></a>
+<a href="#method"><span>Try another method</span><span class="code">405</span></a></nav><div>
+<section class="exchange" id="inspect" aria-labelledby="inspect-title">
+  <div class="route"><b>GET</b><code>/api/request?room=living</code></div>
+  <h2 id="inspect-title">Inspect a request</h2><p>The inspector echoes the URL, method, listening port, and HTTP version as JSON.</p>
+  <h3>Replay with curl</h3><pre><code>curl -i 'http://127.0.0.1:3000/api/request?room=living'</code></pre>
+  <h3>Response headers</h3><pre><code>HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+Cache-Control: no-store</code></pre>
+  <h3>Response body</h3><pre><code>{
+  &quot;url&quot;: &quot;/api/request?room=living&quot;,
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;port&quot;: 3000,
+  &quot;httpVersion&quot;: &quot;1.1&quot;
+}</code></pre>
+</section>
+
+<section class="exchange" id="headers" aria-labelledby="headers-title">
+  <div class="route"><b>HEAD</b><code>/style.css</code></div>
+  <h2 id="headers-title">Read asset headers</h2><p>HEAD returns the asset’s headers. Content-Length describes the GET representation even though this response has no body.</p>
+  <h3>Replay with curl</h3><pre><code>curl -I 'http://127.0.0.1:3000/style.css'</code></pre>
+  <h3>Response headers</h3><pre><code>HTTP/1.1 200 OK
+Content-Type: text/css; charset=utf-8
+Content-Length: 5173
+Cache-Control: no-cache
+ETag: &quot;71d31a51a9768a9490d6efaff2e4cd612a3e699a48881144795b927d1e17ca17&quot;</code></pre>
+  <p class="empty">Response body is empty.</p>
+</section>
+
+<section class="exchange" id="cached" aria-labelledby="cached-title">
+  <div class="route"><b>GET</b><code>/style.css</code></div>
+  <h2 id="cached-title">Revalidate an asset</h2><p>The client sends the ETag from the previous exchange. The matching validator lets it reuse its copy of the stylesheet.</p>
+  <h3>Replay with curl</h3><pre><code>curl -i -H 'If-None-Match: &quot;71d31a51a9768a9490d6efaff2e4cd612a3e699a48881144795b927d1e17ca17&quot;' 'http://127.0.0.1:3000/style.css'</code></pre>
+  <h3>Response headers</h3><pre><code>HTTP/1.1 304 Not Modified
+Cache-Control: no-cache
+ETag: &quot;71d31a51a9768a9490d6efaff2e4cd612a3e699a48881144795b927d1e17ca17&quot;</code></pre>
+  <p class="empty">Response body is empty.</p>
+</section>
+
+<section class="exchange" id="missing" aria-labelledby="missing-title">
+  <div class="route"><b>GET</b><code>/missing-room</code></div>
+  <h2 id="missing-title">Request a missing page</h2><p>The route table has no entry for this path, so the server returns a short text response.</p>
+  <h3>Replay with curl</h3><pre><code>curl -i 'http://127.0.0.1:3000/missing-room'</code></pre>
+  <h3>Response headers</h3><pre><code>HTTP/1.1 404 Not Found
+Content-Type: text/plain; charset=utf-8
+Content-Length: 14
+Cache-Control: no-store</code></pre>
+  <h3>Response body</h3><pre><code>Page not found</code></pre>
+</section>
+
+<section class="exchange" id="method" aria-labelledby="method-title">
+  <div class="route"><b>POST</b><code>/</code></div>
+  <h2 id="method-title">Try another method</h2><p>The server accepts GET and HEAD. Its Allow header tells the client which methods it supports.</p>
+  <h3>Replay with curl</h3><pre><code>curl -i -X POST 'http://127.0.0.1:3000/'</code></pre>
+  <h3>Response headers</h3><pre><code>HTTP/1.1 405 Method Not Allowed
+Content-Type: text/plain; charset=utf-8
+Content-Length: 18
+Cache-Control: no-store
+Allow: GET, HEAD</code></pre>
+  <h3>Response body</h3><pre><code>Method not allowed</code></pre>
+</section></div></div></main>
+<footer>Captures show selected headers. JSON is formatted for reading, and ports in commands and JSON are shown as 3000. Content-Length describes the original response bytes.</footer>
+</body></html>

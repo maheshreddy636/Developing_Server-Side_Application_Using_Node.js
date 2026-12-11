@@ -70,3 +70,13 @@ test("asset validators handle exact, weak, wildcard and stale tags", async () =>
   assert.equal(Number(head.headers.get("content-length")), Buffer.byteLength(css));
   assert.equal(await head.text(), "");
 });
+
+test("published walkthrough reproduces the running server exchanges", async () => {
+  const { capture, render } = require("./build-preview");
+  const { readFile } = require("node:fs/promises");
+  const path = require("node:path");
+  const exchanges = await capture();
+  assert.deepEqual(exchanges.map(x => x.status), [200, 200, 304, 404, 405]);
+  const published = await readFile(path.join(__dirname, "docs/index.html"), "utf8");
+  assert.equal(render(exchanges), published);
+});
